@@ -17,9 +17,9 @@ import {
 } from './api';
 
 // Public non-sensitive metadata for UI display
-export const DEFAULT_PHONE_NUMBER_ID = '1384337098100833';
-export const DEFAULT_SENDER_NUMBER = '+1 (555) 146-7518';
-export const DEFAULT_WABA_ID = '1129207600021722';
+export const DEFAULT_PHONE_NUMBER_ID = '1499432743245571';
+export const DEFAULT_SENDER_NUMBER = '+91 63806 96563';
+export const DEFAULT_WABA_ID = '988510610262944';
 export const DEFAULT_TEMPLATE_NAME = 'data_udipi_reciept';
 
 const STORAGE_KEYS = {
@@ -251,7 +251,7 @@ export async function openWhatsAppDirect(phone, messageText) {
  * and sends "Hi" to activate the 24-hour delivery window.
  */
 export async function openTestNumberChat() {
-  const cleanTestNumber = '15551467518';
+  const cleanTestNumber = '916380696563';
   const url = `https://wa.me/${cleanTestNumber}?text=Hi`;
   try {
     await Linking.openURL(url);

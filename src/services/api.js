@@ -11,7 +11,7 @@ import { saveAuthSession, clearAuthSession } from './storage';
 // Available backend endpoints
 export const BACKEND_ENDPOINTS = [
   { label: 'Cloud Dev API (Default)', url: 'http://dev-api.dataudipi.com' },
-  { label: 'Local LAN (10.127.18.176:8001)', url: 'http://10.127.18.176:8001' },
+  { label: 'Local LAN (192.168.0.4:8001)', url: 'http://192.168.0.4:8001' },
   { label: 'Localhost (Port 8001)', url: 'http://localhost:8001' },
   { label: 'Android Emulator (10.0.2.2:8001)', url: 'http://10.0.2.2:8001' },
 ];
