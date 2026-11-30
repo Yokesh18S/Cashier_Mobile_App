@@ -19,6 +19,7 @@ import {
   openWhatsAppDirect,
   getWhatsAppConfig,
   formatBillReceiptText,
+  cleanTableNumber,
 } from '../services/whatsapp';
 
 export default function CustomerBillingModal({
@@ -77,7 +78,7 @@ export default function CustomerBillingModal({
   ].filter((v, i, arr) => v >= totalAmount && arr.indexOf(v) === i).slice(0, 4);
 
   // Helper to build current bill data payload
-  const buildBillData = (billNo = null, extraOrderId = null) => {
+  const buildBillData = (billNo = null, extraOrderId = null, overrideTable = null) => {
     const rawBillNo =
       billNo ||
       customer?.activeOrders?.[0]?.billNo ||
@@ -90,13 +91,15 @@ export default function CustomerBillingModal({
       customer?.activeOrders?.[0]?.orderId ||
       customer?.activeOrders?.[0]?.id ||
       '';
+    const rawTable = overrideTable || table?.table_number || '';
 
     return {
       restaurantName: 'DATA UDIPI',
-      tableNumber: table?.table_number || '',
-      customerName: customer?.label || 'Guest',
+      tableNumber: cleanTableNumber(rawTable),
+      customerName: customer?.label || 'Customer',
       customerPhone: phoneInput.trim() || customer?.phone || '',
-      billNo: rawBillNo,
+      billNo: rawBillNo ? String(rawBillNo) : '',
+      bill_no: rawBillNo ? String(rawBillNo) : '',
       orderId: orderId,
       dbOrderId: orderId,
       items: consolidatedItems,
@@ -165,7 +168,8 @@ export default function CustomerBillingModal({
 
       if (result && result.success) {
         const effectiveOrderId = result.order_id || result.id || customer?.activeOrders?.[0]?.dbOrderId || customer?.activeOrders?.[0]?.orderId || '';
-        const billData = buildBillData(result.bill_no, effectiveOrderId);
+        const effectiveTable = result.tableNumber || table?.table_number || '';
+        const billData = buildBillData(result.bill_no, effectiveOrderId, effectiveTable);
         setLastBillData(billData);
         setStep('success');
 

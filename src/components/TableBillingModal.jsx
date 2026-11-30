@@ -16,6 +16,7 @@ import {
   openWhatsAppDirect,
   getWhatsAppConfig,
   formatBillReceiptText,
+  cleanTableNumber,
 } from '../services/whatsapp';
 
 /**
@@ -97,10 +98,12 @@ export default function TableBillingModal({
           const custTotal = getCustomerTotal(customer);
           const billData = {
             restaurantName: 'DATA UDIPI',
-            tableNumber: table?.table_number,
-            customerName: customer.label || 'Guest',
+            tableNumber: cleanTableNumber(table?.table_number),
+            customerName: customer.label || 'Customer',
             customerPhone: customer.phone,
-            billNo: r.orderId,
+            billNo: r.bill_no ? String(r.bill_no) : (r.orderId || ''),
+            bill_no: r.bill_no ? String(r.bill_no) : (r.orderId || ''),
+            orderId: r.orderId || r.dbOrderId || '',
             items,
             subtotal: custTotal,
             totalAmount: custTotal,

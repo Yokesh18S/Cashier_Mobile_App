@@ -547,12 +547,20 @@ export default function App() {
   // ── FINAL BILL SETTLEMENT FOR A SINGLE CUSTOMER ──
   const handleConfirmCustomerSettlement = async ({ customer, method, amountPaid }) => {
     try {
+      let lastSettleResult = null;
       for (const ord of (customer.activeOrders || [])) {
         if (ord.dbOrderId) {
-          await settleOrderPayment(ord.dbOrderId, method, ord.totalAmount);
+          const res = await settleOrderPayment(ord.dbOrderId, method, ord.totalAmount);
+          if (res) lastSettleResult = res;
         }
       }
-      return { success: true };
+      return {
+        success: true,
+        bill_no: lastSettleResult?.bill_no,
+        order_id: lastSettleResult?.dbOrderId || lastSettleResult?.orderId,
+        orderId: lastSettleResult?.orderId,
+        tableNumber: lastSettleResult?.tableNumber,
+      };
     } catch (err) {
       return { success: false, error: err.message };
     }

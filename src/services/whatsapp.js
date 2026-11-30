@@ -102,6 +102,23 @@ export async function saveWhatsAppConfig({ autoSend, defaultCountry }) {
 }
 
 /**
+ * Cleans and standardizes table number representation.
+ * e.g. 'TB 1', 'Table TB 1', 'Table 1', 'T-01' -> '1'
+ */
+export function cleanTableNumber(tbl) {
+  if (!tbl) return '';
+  const s = String(tbl).trim();
+  const cleaned = s.replace(/^(table\s*tb|table\s*t|table|tb|t)[\s\-_#]*/i, '').trim();
+  if (cleaned) {
+    if (/^\d+$/.test(cleaned)) {
+      return String(parseInt(cleaned, 10));
+    }
+    return cleaned;
+  }
+  return s;
+}
+
+/**
  * Normalizes phone numbers to standard international format (no +, no spaces).
  * Default country is India (+91) for 10-digit mobile numbers.
  */
@@ -153,8 +170,8 @@ export function formatBillReceiptText({
 
   const cleanTotal = (parseFloat(totalAmount) || 0).toFixed(2);
   const cleanSubtotal = (parseFloat(subtotal) || parseFloat(totalAmount) || 0).toFixed(2);
-  const cleanTax = (parseFloat(tax) || 0).toFixed(2);
-  const cleanDiscount = (parseFloat(discount) || 0).toFixed(2);
+  const cleanTable = cleanTableNumber(tableNumber);
+  const cleanBillNo = String(billNo || orderId || '').replace('#', '').trim();
 
   const lines = [
     `🧾 *${restaurantName.toUpperCase()}*`,
@@ -162,23 +179,23 @@ export function formatBillReceiptText({
     `━━━━━━━━━━━━━━━━━━━━`,
   ];
 
-  if (tableNumber) {
-    const tblLabel = String(tableNumber).toUpperCase().startsWith('T')
-      ? tableNumber
-      : `Table ${tableNumber}`;
-    lines.push(`🍽️ *Table:* ${tblLabel}`);
+  if (cleanTable) {
+    lines.push(`🍽️ *Table:* ${cleanTable}`);
   }
 
   if (customerPhone) {
-    lines.push(`👤 *Customer:* ${customerName} (+91 ${String(customerPhone).replace(/\D/g, '').slice(-10)})`);
+    const phoneDigits = String(customerPhone).replace(/\D/g, '').slice(-10);
+    if (customerName && customerName !== 'Guest') {
+      lines.push(`👤 *Customer:* ${customerName} (+91 ${phoneDigits})`);
+    } else {
+      lines.push(`👤 *Customer:* +91 ${phoneDigits}`);
+    }
   }
 
   lines.push(`📅 *Date:* ${formattedDate}`);
 
-  if (billNo) {
-    lines.push(`🔢 *Bill No:* #${billNo}`);
-  } else if (orderId) {
-    lines.push(`🔢 *Ref ID:* ${orderId}`);
+  if (cleanBillNo) {
+    lines.push(`🔢 *Bill No:* #${cleanBillNo}`);
   }
 
   lines.push(`💳 *Payment:* ${String(paymentMethod).toUpperCase()} (PAID ✅)`);
@@ -200,10 +217,8 @@ export function formatBillReceiptText({
 
   lines.push(`━━━━━━━━━━━━━━━━━━━━`);
   lines.push(`*Subtotal:* ₹${cleanSubtotal}`);
-  if (parseFloat(cleanDiscount) > 0) {
-    lines.push(`*Discount:* -₹${cleanDiscount}`);
-  }
-  lines.push(`*Taxes & Charges (0%):* ₹${cleanTax}`);
+  // Note: discount line removed as requested by user
+  lines.push(`*Taxes & Charges (0%):* ₹0.00`);
   lines.push(`*TOTAL PAID:* *₹${cleanTotal}*`);
   lines.push(`━━━━━━━━━━━━━━━━━━━━`);
   lines.push(`🙏 *Thank you for dining with us!*`);
