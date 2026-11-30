@@ -10,14 +10,14 @@ import { saveAuthSession, clearAuthSession } from './storage';
 
 // Available backend endpoints
 export const BACKEND_ENDPOINTS = [
-  { label: 'Cloud Dev API (Default)', url: 'http://dev-api.dataudipi.com' },
   { label: 'Local LAN (192.168.0.4:8001)', url: 'http://192.168.0.4:8001' },
+  { label: 'Cloud Dev API', url: 'http://dev-api.dataudipi.com' },
   { label: 'Localhost (Port 8001)', url: 'http://localhost:8001' },
   { label: 'Android Emulator (10.0.2.2:8001)', url: 'http://10.0.2.2:8001' },
 ];
 
-// Default to Cloud Dev API so phones and emulators connect immediately without localhost timeout
-let activeBaseUrl = 'http://dev-api.dataudipi.com';
+// Default to Local LAN where the active, verified WhatsApp service is running
+let activeBaseUrl = 'http://192.168.0.4:8001';
 let activeRestaurantId = 1; // 1 = Data Udipi - Mugalivakkam
 
 export const getActiveBaseUrl = () => activeBaseUrl;
@@ -67,8 +67,8 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
 export async function checkBackendHealth() {
   const candidateUrls = [
     activeBaseUrl,
+    'http://192.168.0.4:8001',
     'http://dev-api.dataudipi.com',
-    'http://10.127.18.176:8001',
     'http://localhost:8001',
     'http://10.0.2.2:8001',
   ];
@@ -748,52 +748,101 @@ export async function sendWhatsAppBillViaBackend(orderId, customerPhone = null) 
  * Send complete WhatsApp Bill Bundle (Template + PDF) via Backend
  */
 export async function sendWhatsAppBillBundleDirect(billData, phone = null, orderId = null) {
-  try {
-    const res = await fetchWithTimeout(
-      `${activeBaseUrl}/api/v1/whatsapp/send-bill-bundle`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          phone: phone || billData?.customerPhone || billData?.phone,
-          bill_data: billData,
-          order_id: orderId || billData?.orderId || billData?.dbOrderId,
-        }),
-      },
-      25000
-    );
-    if (res.ok) {
-      return await res.json();
+  const candidateUrls = [
+    activeBaseUrl,
+    'http://192.168.0.4:8001',
+    'http://localhost:8001',
+  ].filter((v, idx, arr) => arr.indexOf(v) === idx);
+
+  let lastError = 'Failed to connect to WhatsApp billing service';
+
+  for (const baseUrl of candidateUrls) {
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/api/v1/whatsapp/send-bill-bundle`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            phone: phone || billData?.customerPhone || billData?.phone,
+            bill_data: billData,
+            order_id: orderId || billData?.orderId || billData?.dbOrderId,
+          }),
+        },
+        20000
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success) {
+          if (baseUrl !== activeBaseUrl) {
+            setActiveBaseUrl(baseUrl);
+          }
+          return data;
+        }
+        if (data && data.error) {
+          lastError = data.error;
+          // If customer phone is invalid, don't keep retrying other servers
+          if (data.error.toLowerCase().includes('phone')) {
+            return data;
+          }
+        }
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        lastError = errData.detail || `Server error (${res.status})`;
+      }
+    } catch (err) {
+      console.warn(`[API] sendWhatsAppBillBundleDirect failed on ${baseUrl}:`, err.message);
+      lastError = err.message;
     }
-    const errData = await res.json().catch(() => ({}));
-    return { success: false, error: errData.detail || `Server error (${res.status})` };
-  } catch (err) {
-    console.warn('[API] sendWhatsAppBillBundleDirect error:', err.message);
-    return { success: false, error: err.message };
   }
+
+  return { success: false, error: lastError };
 }
 
 /**
  * Test approved WhatsApp Meta Template with attached PDF via Backend
  */
 export async function testWhatsAppTemplateBackend(phone) {
-  try {
-    const res = await fetchWithTimeout(
-      `${activeBaseUrl}/api/v1/whatsapp/test-template`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ phone }),
-      },
-      25000
-    );
-    if (res.ok) {
-      return await res.json();
+  const candidateUrls = [
+    activeBaseUrl,
+    'http://192.168.0.4:8001',
+    'http://localhost:8001',
+  ].filter((v, idx, arr) => arr.indexOf(v) === idx);
+
+  let lastError = 'Failed to connect to backend';
+
+  for (const baseUrl of candidateUrls) {
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/api/v1/whatsapp/test-template`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ phone }),
+        },
+        20000
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success) {
+          if (baseUrl !== activeBaseUrl) {
+            setActiveBaseUrl(baseUrl);
+          }
+          return data;
+        }
+        if (data && data.error) {
+          lastError = data.error;
+          return data;
+        }
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        lastError = errData.detail || `Server error (${res.status})`;
+      }
+    } catch (err) {
+      console.warn(`[API] testWhatsAppTemplateBackend failed on ${baseUrl}:`, err.message);
+      lastError = err.message;
     }
-    const errData = await res.json().catch(() => ({}));
-    return { success: false, error: errData.detail || `Server error (${res.status})` };
-  } catch (err) {
-    console.warn('[API] testWhatsAppTemplateBackend error:', err.message);
-    return { success: false, error: err.message };
   }
+
+  return { success: false, error: lastError };
 }
 
 
